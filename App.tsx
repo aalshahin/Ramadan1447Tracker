@@ -4,23 +4,20 @@ import { Layout } from './components/Layout';
 import { SummaryStats } from './components/SummaryStats';
 import { HabitTracker } from './components/HabitTracker';
 import { MoodSection } from './components/MoodSection';
-import { RAMADAN_DAYS, INITIAL_HABITS, MOODS } from './constants';
-import { HabitStatus, DailyTracking, Habit, UserProfile } from './types';
+import { RAMADAN_DAYS, INITIAL_HABITS } from './constants';
+import { HabitStatus, DailyTracking, Habit } from './types';
 import { toArabicDigits } from './utils';
-import { LogOut, CloudCheck, ShieldCheck } from 'lucide-react';
 
-const getStorageKey = (email?: string) => `ramadan_1447_user_${email || 'guest'}`;
+const STORAGE_KEY = 'ramadan_1447_tracker_data';
 
 const App: React.FC = () => {
-  const [user, setUser] = useState<UserProfile | null>(null);
   const [habits, setHabits] = useState<Habit[]>(INITIAL_HABITS);
   const [tracking, setTracking] = useState<DailyTracking[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // منطق تحميل البيانات بناءً على المستخدم الحالي
-  const loadUserData = (email?: string) => {
-    const key = getStorageKey(email);
-    const saved = localStorage.getItem(key);
+  // منطق تحميل البيانات
+  const loadUserData = () => {
+    const saved = localStorage.getItem(STORAGE_KEY);
 
     if (saved) {
       try {
@@ -43,89 +40,15 @@ const App: React.FC = () => {
   };
 
   useEffect(() => {
-    const savedUser = localStorage.getItem('ramadan_1447_active_user');
-    if (savedUser) {
-      try {
-        const parsedUser = JSON.parse(savedUser);
-        setUser(parsedUser);
-        loadUserData(parsedUser.email);
-      } catch (e) {
-        console.error("Failed to parse saved user", e);
-        loadUserData();
-      }
-    } else {
-      loadUserData();
-    }
+    loadUserData();
   }, []);
 
   useEffect(() => {
     if (isLoaded) {
-      const dataKey = getStorageKey(user?.email);
-      localStorage.setItem(dataKey, JSON.stringify({ tracking, habits }));
-
-      if (user) {
-        localStorage.setItem('ramadan_1447_active_user', JSON.stringify(user));
-      } else {
-        localStorage.removeItem('ramadan_1447_active_user');
-      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ tracking, habits }));
     }
-  }, [tracking, habits, user, isLoaded]);
+  }, [tracking, habits, isLoaded]);
 
-  const handleLogout = () => {
-    setUser(null);
-    localStorage.removeItem('ramadan_1447_active_user');
-  };
-
-  // إعداد تسجيل دخول جوجل
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
-
-    const handleCredentialResponse = (response: any) => {
-      try {
-        const payload = JSON.parse(atob(response.credential.split('.')[1]));
-        setUser({
-          name: payload.name,
-          email: payload.email,
-          picture: payload.picture
-        });
-      } catch (error) {
-        console.error("Error decoding google credential", error);
-      }
-    };
-
-    const initGoogle = () => {
-      const google = (window as any).google;
-      if (google?.accounts?.id) {
-        google.accounts.id.initialize({
-          client_id: "108015493829-vkojbra23tb83bn4539fgij71sjrktvl.apps.googleusercontent.com",
-          callback: handleCredentialResponse,
-        });
-
-        const btnElement = document.getElementById("google-login-btn");
-        if (btnElement) {
-          google.accounts.id.renderButton(
-            btnElement,
-            { theme: "outline", size: "large", shape: "pill", text: "signin_with", width: "250" }
-          );
-        }
-      }
-    };
-
-    if ((window as any).google) {
-      initGoogle();
-    } else {
-      interval = setInterval(() => {
-        if ((window as any).google) {
-          initGoogle();
-          if (interval) clearInterval(interval);
-        }
-      }, 500);
-    }
-
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [user]);
   const updateHabit = (day: number, habitId: string) => {
     setTracking(prev => prev.map(d => {
       if (d.day === day) {
@@ -163,32 +86,6 @@ const App: React.FC = () => {
   return (
     <Layout>
       <div className="max-w-[1400px] mx-auto px-4 py-8 space-y-10 pb-20">
-
-        {/* شريط التحكم العلوي */}
-        <div className={`flex items-center p-4 rounded-2xl border border-slate-200 backdrop-blur-md shadow-sm ${user ? 'justify-center bg-white/40' : 'justify-between bg-white/70'}`}>
-          {!user ? (
-            <div className="flex flex-col gap-1 mx-auto">
-              <div id="google-login-btn"></div>
-              <p className="text-[10px] text-slate-400 text-center">سجل دخولك لحفظ بياناتك بشكل آمن</p>
-            </div>
-          ) : (
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-3 bg-white p-2 pr-4 rounded-full shadow-sm border border-emerald-100">
-                <div className="text-right">
-                  <p className="text-xs font-bold text-slate-900 leading-none">{user.name}</p>
-                  <p className="text-[10px] text-slate-500 mt-1">{user.email}</p>
-                </div>
-              </div>
-              <button
-                onClick={handleLogout}
-                className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-full transition-all group"
-                title="تسجيل الخروج"
-              >
-                <LogOut className="w-5 h-5" />
-              </button>
-            </div>
-          )}
-        </div>
 
         {isLoaded && (
           <>
